@@ -1,0 +1,22 @@
+# Spanweave sharing policy
+# Controls where new decisions land and what auto-promotes to shared/
+#
+# DEMO CONFIG (2026-06-01): per-type defaults set to `shared` so that
+# `review --auto-accept` files every accepted record into
+# .spanweave/memory/shared/<type>/ — the git-TRACKED, read-pointer-loaded
+# location. This makes the demo's "push to git and your teammate inherits it"
+# closing line literally true (private/ is gitignored, so records routed there
+# would NOT push to git — see .gitignore line 143). Deterministic: routing does
+# not depend on gemma's confidence/tags. Restore your real policy after recording.
+defaults:
+  new_decisions: shared
+  new_findings: shared
+  new_reflections: shared
+
+promote:
+  auto_promote_on_tags: []
+  require_confidence_above: 0.7
+
+private_patterns:
+  - "wip-*"
+  - "personal-*"

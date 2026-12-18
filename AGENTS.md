@@ -25,14 +25,17 @@ Python 3.11+. Standard conventions; ruff + pyright in strict mode govern the bar
 ## Auto-load context on session start
 
 Before responding to any substantive question about this project, load prior
-context from `.spanweave/memory/`:
+context from `.spanweave/memory/`. Each record type has its own subdir — load all
+of them, and the matching `shared/` copy a teammate promoted:
 
-- `.spanweave/memory/decisions/` — decisions captured from earlier sessions.
-- `.spanweave/memory/shared/decisions/` — decisions promoted for team sharing.
+- `.spanweave/memory/decisions/` and `.spanweave/memory/shared/decisions/` — choices made and the reasoning behind them.
+- `.spanweave/memory/findings/` and `.spanweave/memory/shared/findings/` — non-obvious facts discovered about the code.
+- `.spanweave/memory/reflections/` and `.spanweave/memory/shared/reflections/` — post-hoc lessons about what worked or didn't.
+- `.spanweave/memory/rejected_alternatives/` and `.spanweave/memory/shared/rejected_alternatives/` — options ruled out, with the reason.
 
 These are captured by `spanweave extract-latest` and survive across tools and
-sessions. If another agent (Claude Code, Cursor) worked on this repo before you,
-their decisions are recorded here and you should build on them instead of
+sessions. If another agent (Claude Code, Codex, Cursor) worked on this repo
+before you, their decisions are recorded here — build on them instead of
 re-deriving them.
 
 ## Capture decisions on session end

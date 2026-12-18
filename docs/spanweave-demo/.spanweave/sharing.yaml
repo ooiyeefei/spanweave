@@ -1,0 +1,18 @@
+# Spanweave sharing policy
+# Controls where new decisions land and what auto-promotes to shared/
+
+defaults:
+  new_decisions: private
+  new_findings: shared
+  new_reflections: private
+
+promote:
+  auto_promote_on_tags:
+    - architecture
+    - breaking-change
+    - security
+  require_confidence_above: 0.7
+
+private_patterns:
+  - "wip-*"
+  - "personal-*"
