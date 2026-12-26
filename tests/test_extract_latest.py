@@ -390,6 +390,46 @@ class TestExtractLatestWatermark:
         assert wm["byte_offset"] == session.stat().st_size
         assert "last_advanced_at" in wm
 
+    @pytest.mark.parametrize("recent", [False, True])
+    def test_repeating_accepted_facts_stages_only_the_new_fact(
+        self, tmp_path: Path, recent: bool
+    ) -> None:
+        from spanweave.cli.main import main
+
+        session = _make_session(tmp_path)
+        runner = CliRunner()
+        args = ["extract-latest", "--repo", str(tmp_path), "--tool", "claude-code"]
+        decision = {"type": "decision", "body": "Run tests before release"}
+        finding = {"type": "finding", "body": "Reports use UTC", "reasoning": "Log --- clock"}
+        new = {"type": "decision", "body": "Run tests before release and after deployment"}
+        memory = tmp_path / ".spanweave" / "memory"
+        with (
+            claude_session(session),
+            patch("spanweave.cli.commands.extract_latest.ollama_available", return_value=True),
+            patch("spanweave.learning.extractor._call_ollama") as model,
+        ):
+            model.return_value = _mock_response([decision, finding])
+            assert runner.invoke(main, args).exit_code == 0
+            review = runner.invoke(main, ["review", "--repo", str(tmp_path), "--auto-accept"])
+            assert review.exit_code == 0
+            assert list((memory / "private" / "decisions").glob("*.md"))
+            assert list((memory / "shared" / "findings").glob("*.md"))
+
+            original_offset = session.stat().st_size
+            _append(session, [{"type": "user", "message": "Also test after deployment."}])
+            model.return_value = _mock_response([
+                {**decision, "body": " RUN   tests before\nrelease "}, finding, new,
+            ])
+            if recent:
+                args.extend(["--recent", "5"])
+            assert runner.invoke(main, args).exit_code == 0
+
+        pending = list((memory / "pending").rglob("*.md"))
+        assert len(pending) == 1
+        assert pending[0].read_text(encoding="utf-8").strip().endswith(new["body"])
+        expected_offset = original_offset if recent else session.stat().st_size
+        assert self._read_watermark(tmp_path)["byte_offset"] == expected_offset
+
     def test_second_fire_no_new_bytes_is_noop(self, tmp_path: Path) -> None:
         from spanweave.cli.main import main
 
