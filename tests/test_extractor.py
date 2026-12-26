@@ -757,6 +757,22 @@ class TestStagePendingDecisions:
 class TestDedupeAgainstExisting:
     """Tests for deduplication logic."""
 
+    @pytest.mark.parametrize("scope", ["", "private", "shared"])
+    @pytest.mark.parametrize(
+        "kind", ["decisions", "findings", "reflections", "rejected_alternatives"]
+    )
+    def test_accepted_bodies_across_collections(
+        self, tmp_path: Path, scope: str, kind: str
+    ) -> None:
+        from spanweave.learning.extractor import dedupe_against_existing
+
+        directory = tmp_path / ".spanweave" / "memory" / scope / kind
+        directory.mkdir(parents=True)
+        (directory / "note.md").write_text("Build once,\n test twice.", encoding="utf-8")
+        known = {"body": "BUILD once, test twice."}
+        fresh = {"body": "Pin package versions."}
+        assert dedupe_against_existing([known, fresh], repo_root=tmp_path) == [fresh]
+
     def test_dedupe_filters_existing(self, tmp_path: Path) -> None:
         """Verify dedup logic works for overlapping decisions."""
         from spanweave.learning.extractor import dedupe_against_existing

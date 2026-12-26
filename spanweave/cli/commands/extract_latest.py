@@ -192,8 +192,8 @@ def _run_watermark_extraction(
             continue
 
     if all_decisions:
-        batch_unique = dedupe_within_batch(all_decisions)
-        unique = dedupe_against_existing(batch_unique, repo_root=repo_root)
+        fresh = dedupe_against_existing(all_decisions, repo_root=repo_root)
+        unique = dedupe_within_batch(fresh)
         if unique:
             # If staging raises (disk full, permission, etc.) we let it
             # propagate; the watermark is NOT advanced and next fire retries.

@@ -414,47 +414,35 @@ def dedupe_against_existing(
     *,
     repo_root: Path,
 ) -> list[dict[str, Any]]:
-    """Filter out decisions that already exist in memory.
+    """Skip normalized matches in every accepted memory collection.
 
-    Simple heuristic: if a candidate's body text overlaps >80% with any
-    existing decision's body (normalized, lowercase, stripped), skip it.
+    Keep the older word-overlap rule for top-level decisions only. Applying
+    it to every record would also hide new facts that extend short notes.
     """
-    decisions_dir = repo_root / ".spanweave" / "memory" / "decisions"
-    if not decisions_dir.exists():
-        return candidates
-
-    # Load existing decision bodies
-    existing_bodies: list[str] = []
-    for path in decisions_dir.glob("*.md"):
-        content = path.read_text(encoding="utf-8")
-        # Extract body after frontmatter
-        parts = content.split("---", 2)
-        if len(parts) >= 3:
-            body = parts[2].strip().lower()
-        else:
-            body = content.strip().lower()
-        if body:
-            existing_bodies.append(body)
-
-    if not existing_bodies:
-        return candidates
+    memory = repo_root / ".spanweave" / "memory"
+    accepted: set[str] = set()
+    legacy_decisions: set[str] = set()
+    for root in (memory, memory / "private", memory / "shared"):
+        for kind in ("decisions", "findings", "reflections", "rejected_alternatives"):
+            for path in (root / kind).glob("*.md"):
+                if not path.is_file():
+                    continue
+                raw = path.read_text(encoding="utf-8")
+                body = raw.partition("\n---\n")[2] if raw.startswith("---\n") else raw
+                normalized = " ".join(body.lower().split())
+                if normalized:
+                    accepted.add(normalized)
+                    if root == memory and kind == "decisions":
+                        legacy_decisions.add(normalized)
 
     filtered: list[dict[str, Any]] = []
     for candidate in candidates:
-        candidate_body = candidate.get("body", "").strip().lower()
-        if not candidate_body:
+        text = " ".join(candidate.get("body", "").lower().split())
+        if not text or text in accepted:
             continue
-
-        is_duplicate = False
-        for existing_body in existing_bodies:
-            overlap = _compute_overlap(candidate_body, existing_body)
-            if overlap > 0.8:
-                is_duplicate = True
-                break
-
-        if not is_duplicate:
-            filtered.append(candidate)
-
+        if any(_compute_overlap(text, body) > 0.8 for body in legacy_decisions):
+            continue
+        filtered.append(candidate)
     return filtered
 
 
@@ -604,10 +592,9 @@ def extract_from_session(
     if not all_decisions:
         return []
 
-    # First collapse duplicates surfaced across chunks within THIS session, then
-    # drop any that duplicate an already-confirmed decision.
-    batch_unique = dedupe_within_batch(all_decisions)
-    unique_decisions = dedupe_against_existing(batch_unique, repo_root=repo_root)
+    # An accepted fact must not crowd out a longer, new fact in the same batch.
+    fresh = dedupe_against_existing(all_decisions, repo_root=repo_root)
+    unique_decisions = dedupe_within_batch(fresh)
 
     if not unique_decisions:
         return []
